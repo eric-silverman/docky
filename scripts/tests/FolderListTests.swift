@@ -155,6 +155,18 @@ struct FolderListTests {
                 check(ops.contains(.delete), "file drag (context \(context.rawValue)): offers Trash")
                 check(ops.contains(.copy), "file drag (context \(context.rawValue)): offers Copy")
             }
+
+            // The drag must carry the original file, not a copy (SwiftUI's
+            // .onDrag dragged a temp copy from ~/Library/Caches).
+            let original = URL(fileURLWithPath: "/tmp/docky drag test.txt")
+            let item = FileDragSource.draggingItem(for: original, at: .zero)
+            let pasteboard = NSPasteboard(name: NSPasteboard.Name("docky.test.\(getpid())"))
+            pasteboard.clearContents()
+            if let writer = item.item as? NSPasteboardWriting {
+                pasteboard.writeObjects([writer])
+            }
+            check(pasteboard.string(forType: .fileURL) == original.absoluteString, "file drag: carries the original file URL")
+            pasteboard.releaseGlobally()
         }
 
         if failures == 0 {

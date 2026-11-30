@@ -112,6 +112,8 @@ struct FolderFanView: View {
     /// plays out before the window is finally ordered out.
     @ObservedObject var model: FanAnimationModel
     let onSelect: (URL) -> Void
+    /// A drag started: get out of the way, like the grid and List.
+    let onDragBegan: () -> Void
 
     // Resolved per-item along-arc spacing. Scales with the
     // tile-derived `iconSize` and the explicit magnification factor
@@ -202,7 +204,7 @@ struct FolderFanView: View {
         }
         .buttonStyle(.plain)
         // Drag an item out to Finder, the desktop or another app.
-        .fileDrag(url)
+        .fileDrag(url, onBegin: onDragBegan)
         // `.position(x:y:)` places the HStack *center* at the given
         // point. We want the *icon* center (right end of the HStack)
         // on the curve, so `positionX` is shifted left by half the
@@ -451,6 +453,11 @@ struct FolderFanPresenter: NSViewRepresentable {
                 onSelect: { [weak self] url in
                     NSWorkspace.shared.open(url)
                     self?.dismiss()
+                },
+                onDragBegan: { [weak self] in
+                    // Async: not mid-gesture. The drag session is owned
+                    // at the screen level and survives the close.
+                    DispatchQueue.main.async { self?.dismiss() }
                 }
             )
 

@@ -16,17 +16,32 @@ final class FileDragSource: NSObject, NSDraggingSource {
     static let shared = FileDragSource()
     private var isDragging = false
 
-    /// Starts a drag of `url` from the mouse-dragged `event`. Returns false
-    /// when a drag is already running or there's no window to drag from.
-    func begin(url: URL, event: NSEvent?) -> Bool {
-        guard !isDragging, let event, event.type == .leftMouseDragged,
-              let view = event.window?.contentView else { return false }
-        let point = view.convert(event.locationInWindow, from: nil)
+    private override init() {
+        super.init()
+        // A mouse-down means any earlier drag is over, so a drag whose
+        // `endedAt` never arrived can't block file drags until relaunch.
+        NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated { FileDragSource.shared.isDragging = false }
+            return event
+        }
+    }
+
+    /// The dragged item: the file's own URL, so Finder moves the original.
+    static func draggingItem(for url: URL, at point: NSPoint) -> NSDraggingItem {
         let item = NSDraggingItem(pasteboardWriter: url as NSURL)
         item.setDraggingFrame(
             NSRect(x: point.x - 24, y: point.y - 24, width: 48, height: 48),
             contents: NSWorkspace.shared.icon(forFile: url.path)
         )
+        return item
+    }
+
+    /// Starts a drag of `url` from the mouse-dragged `event`. Returns false
+    /// when a drag is already running or there's no window to drag from.
+    func begin(url: URL, event: NSEvent?) -> Bool {
+        guard !isDragging, let event, event.type == .leftMouseDragged,
+              let view = event.window?.contentView else { return false }
+        let item = Self.draggingItem(for: url, at: view.convert(event.locationInWindow, from: nil))
         isDragging = true
         view.beginDraggingSession(with: [item], event: event, source: self)
         return true
