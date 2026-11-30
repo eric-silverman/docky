@@ -2,10 +2,16 @@
 //  TrashService.swift
 //  Docky
 //
+//  The Dock's trash is the union of several folders: ~/.Trash, iCloud
+//  Drive's ~/Library/Mobile Documents/.Trash, and .Trashes/<uid> on each
+//  mounted volume. ~/.Trash is TCC-protected: without Full Disk Access (or
+//  after a re-sign invalidates the grant) listing it fails, so we poll each
+//  folder's mtime with stat() (works without FDA) and, when a listing is
+//  blocked, ask Finder for the merged item count instead.
+//
 
 import AppKit
 import Combine
-import Dispatch
 import Foundation
 
 final class TrashService: ObservableObject {
@@ -13,56 +19,86 @@ final class TrashService: ObservableObject {
 
     @Published private(set) var isEmpty = true
 
-    private let trashURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
-    private var trashFileDescriptor: CInt = -1
-    private var trashSource: DispatchSourceFileSystemObject?
+    private var lastSignature: [String] = []
+    private var pollTimer: Timer?
+    /// Drops Finder answers that arrive after a newer refresh started.
+    private var finderQueryGeneration = 0
 
     private init() {
         refresh()
-        startWatchingTrashDirectory()
+        // ponytail: 1s stat poll over a handful of folders; cheap and works without FDA, unlike a vnode watcher.
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, self.signature() != self.lastSignature else { return }
+            self.refresh()
+        }
+        // .common so it keeps firing during drags and menu tracking.
+        RunLoop.main.add(timer, forMode: .common)
+        pollTimer = timer
     }
 
     deinit {
-        trashSource?.cancel()
-        if trashFileDescriptor >= 0 {
-            close(trashFileDescriptor)
-        }
+        pollTimer?.invalidate()
     }
 
     func refresh() {
-        let fileManager = FileManager.default
-        let contents = try? fileManager.contentsOfDirectory(
-            at: trashURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        )
+        lastSignature = signature()
+        finderQueryGeneration += 1
 
-        isEmpty = contents?.isEmpty != false
+        var anyItems = false
+        for url in trashURLs() where modificationTime(of: url) != nil {
+            guard let contents = try? FileManager.default.contentsOfDirectory(
+                at: url,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) else {
+                refreshViaFinder()
+                return
+            }
+            anyItems = anyItems || !contents.isEmpty
+        }
+        isEmpty = !anyItems
     }
 
-    private func startWatchingTrashDirectory() {
-        let descriptor = open(trashURL.path, O_EVTONLY)
-        guard descriptor >= 0 else {
-            return
+    private func refreshViaFinder() {
+        let generation = finderQueryGeneration
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let count = try? AppleScriptService.shared.executeDescriptorOnScriptQueue(
+                source: "tell application id \"com.apple.finder\" to count items of trash"
+            )?.int32Value
+            guard let count else { return }
+            DispatchQueue.main.async {
+                guard let self, self.finderQueryGeneration == generation else { return }
+                self.isEmpty = count == 0
+            }
         }
+    }
 
-        trashFileDescriptor = descriptor
+    private func trashURLs() -> [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        // Local volumes only: this runs on the main thread every second, and
+        // stat() on a hung network mount would freeze the dock.
+        let volumes = (FileManager.default.mountedVolumeURLs(
+            includingResourceValuesForKeys: [.volumeIsLocalKey],
+            options: [.skipHiddenVolumes]
+        ) ?? []).filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal == true }
+        return [
+            home.appendingPathComponent(".Trash", isDirectory: true),
+            home.appendingPathComponent("Library/Mobile Documents/.Trash", isDirectory: true),
+        ] + volumes
+            .filter { $0.path != "/" }
+            .map { $0.appendingPathComponent(".Trashes/\(getuid())", isDirectory: true) }
+    }
 
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: descriptor,
-            eventMask: [.write, .rename, .delete],
-            queue: DispatchQueue.main
-        )
-
-        source.setEventHandler { [weak self] in
-            self?.refresh()
+    private func signature() -> [String] {
+        trashURLs().map { url in
+            guard let time = modificationTime(of: url) else { return "\(url.path):-" }
+            return "\(url.path):\(time.tv_sec).\(time.tv_nsec)"
         }
+    }
 
-        source.setCancelHandler { [descriptor] in
-            close(descriptor)
-        }
-
-        trashSource = source
-        source.resume()
+    private func modificationTime(of url: URL) -> timespec? {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        return info.st_mtimespec
     }
 }
