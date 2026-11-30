@@ -1872,7 +1872,7 @@ final class TileStore: ObservableObject {
 
     private func logTrailingItems(_ message: String) {
         let summary = preferences.trailingItems.map(Self.trailingItemDebugDescription(_:))
-        NSLog("[Docky] \(message): \(summary)")
+        dockyLog("[Docky] \(message): \(summary)")
     }
 
     private static func trailingItemDebugDescription(_ item: TrailingTileItem) -> String {

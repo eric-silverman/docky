@@ -221,7 +221,7 @@ final class WorkspaceService: ObservableObject {
                 return
             }
 
-            NSLog("[Docky] Failed to open dropped files with app %@: %@ (%@)", bundleIdentifier, fileURLs.map(\.path).joined(separator: ", "), error.localizedDescription)
+            dockyLog("[Docky] Failed to open dropped files with app %@: %@ (%@)", bundleIdentifier, fileURLs.map(\.path).joined(separator: ", "), error.localizedDescription)
         }
     }
 
@@ -283,7 +283,7 @@ final class WorkspaceService: ObservableObject {
             liveFocusPreviewSession = session
             return true
         } catch {
-            NSLog("[Docky] Live focus preview stream failed for \(window.windowIdentifier): \(error.localizedDescription)")
+            dockyLog("[Docky] Live focus preview stream failed for \(window.windowIdentifier): \(error.localizedDescription)")
             liveFocusPreviewSession = nil
             return false
         }
@@ -986,7 +986,7 @@ final class WorkspaceService: ObservableObject {
             }
 
             guard let shareableWindow = matchingShareableWindow(for: window, in: shareableContent.windows) else {
-                NSLog(
+                dockyLog(
                     "[Docky] App window preview: no shareable window for \(window.windowIdentifier) title=\(window.windowTitle) totalShareableWindows=\(shareableContent.windows.count)"
                 )
                 return nil
@@ -1019,7 +1019,7 @@ final class WorkspaceService: ObservableObject {
             let cgImage = try await captureImage(contentFilter: filter, configuration: configuration)
             return makeThumbnail(from: cgImage, maxSize: CGSize(width: 480, height: 300))
         } catch {
-            NSLog("[Docky] App window preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
+            dockyLog("[Docky] App window preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
             return nil
         }
     }
@@ -1052,7 +1052,7 @@ final class WorkspaceService: ObservableObject {
             let cgImage = try await captureImage(contentFilter: filter, configuration: configuration)
             return makeFullSizeImage(from: cgImage)
         } catch {
-            NSLog("[Docky] Live focus preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
+            dockyLog("[Docky] Live focus preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
             return nil
         }
     }
@@ -1065,7 +1065,7 @@ final class WorkspaceService: ObservableObject {
         do {
             let shareableContent = try await shareableContentIncludingOffscreenWindows()
             guard let shareableWindow = matchingShareableWindow(for: window, in: shareableContent.windows) else {
-                NSLog(
+                dockyLog(
                     "[Docky] Minimized window preview: no shareable window for \(window.windowIdentifier) title=\(window.windowTitle) totalShareableWindows=\(shareableContent.windows.count)"
                 )
                 return nil
@@ -1098,7 +1098,7 @@ final class WorkspaceService: ObservableObject {
             let cgImage = try await captureImage(contentFilter: filter, configuration: configuration)
             return makeThumbnail(from: cgImage, maxSize: CGSize(width: 320, height: 200))
         } catch {
-            NSLog("[Docky] Minimized window preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
+            dockyLog("[Docky] Minimized window preview capture failed for \(window.windowIdentifier): \(error.localizedDescription)")
             return nil
         }
     }

@@ -332,7 +332,7 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
         let urls = readURLs(from: sender)
         let pasteboardTypes = sender.draggingPasteboard.types?.map(\.rawValue) ?? []
         if let kind = DockDragService.resolvePreview(from: urls) {
-            NSLog(
+            dockyLog(
                 "[Docky] drag entered: kind=%@ urls=%@ pasteboardTypes=%@",
                 Self.describe(kind: kind),
                 urls.map(\.path).joined(separator: ", "),
@@ -343,7 +343,7 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             return .copy
         }
         if DockEditModeService.shared.paletteDrag != nil {
-            NSLog(
+            dockyLog(
                 "[Docky] drag entered: kind=palette urls=%@ pasteboardTypes=%@",
                 urls.map(\.path).joined(separator: ", "),
                 pasteboardTypes.joined(separator: ", ")
@@ -352,7 +352,7 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             updateSystemDragImageVisibility(in: sender)
             return .copy
         }
-        NSLog(
+        dockyLog(
             "[Docky] drag entered: kind=rejected urls=%@ pasteboardTypes=%@",
             urls.map(\.path).joined(separator: ", "),
             pasteboardTypes.joined(separator: ", ")
@@ -448,7 +448,7 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
         if let kind = DockDragService.shared.kind {
             let destinationIndex = DockDragService.shared.destinationIndex
             let targetTileID = DockDragService.shared.documentTargetTileID
-            NSLog(
+            dockyLog(
                 "[Docky] drag drop: kind=%@ destinationIndex=%@ documentTargetTileID=%@",
                 Self.describe(kind: kind),
                 destinationIndex.map(String.init) ?? "nil",

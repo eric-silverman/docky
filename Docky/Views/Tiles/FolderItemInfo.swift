@@ -21,12 +21,6 @@ enum FolderItemInfo {
         (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? url.lastPathComponent
     }
 
-    nonisolated static func dragItemProvider(for url: URL) -> NSItemProvider {
-        let provider = NSItemProvider(object: url as NSURL)
-        provider.suggestedName = displayName(for: url)
-        return provider
-    }
-
     /// Moves dropped file URLs into `destination`, copying when a move fails
     /// (e.g. across volumes). Skips items already in that folder. Calls
     /// `completion` on the main queue with the items that failed.

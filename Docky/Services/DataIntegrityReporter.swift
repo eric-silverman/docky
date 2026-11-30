@@ -2,7 +2,7 @@ import Foundation
 
 enum DataIntegrityReporter {
     /// Builds a dictionary from `pairs`, keeping the first value for any
-    /// duplicate key. Duplicates are reported via NSLog.
+    /// duplicate key. Duplicates are reported via dockyLog.
     static func makeDictionary<Key: Hashable, Value>(
         _ pairs: [(Key, Value)],
         site: String
@@ -27,7 +27,7 @@ enum DataIntegrityReporter {
     static func reportDuplicateKeys<Key>(site: String, duplicates: [Key]) {
         guard !duplicates.isEmpty else { return }
         let sample = duplicates.prefix(5).map { String(describing: $0) }
-        NSLog(
+        dockyLog(
             "[Docky] duplicate keys at \(site) count=\(duplicates.count) sample=\(sample)"
         )
     }
