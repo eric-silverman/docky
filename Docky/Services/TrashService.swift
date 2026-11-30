@@ -2,11 +2,12 @@
 //  TrashService.swift
 //  Docky
 //
-//  ~/.Trash is TCC-protected: without Full Disk Access (or after a re-sign
-//  invalidates the grant) both listing it and open(O_EVTONLY) fail, which
-//  used to leave the tile stuck on the empty icon. stat() still works, so
-//  we poll the directory's mtime and, when listing is blocked, ask Finder
-//  for the item count instead.
+//  The Dock's trash is the union of several folders: ~/.Trash, iCloud
+//  Drive's ~/Library/Mobile Documents/.Trash, and .Trashes/<uid> on each
+//  mounted volume. ~/.Trash is TCC-protected: without Full Disk Access (or
+//  after a re-sign invalidates the grant) listing it fails, so we poll each
+//  folder's mtime with stat() (works without FDA) and, when a listing is
+//  blocked, ask Finder for the merged item count instead.
 //
 
 import AppKit
@@ -18,15 +19,15 @@ final class TrashService: ObservableObject {
 
     @Published private(set) var isEmpty = true
 
-    private let trashURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash", isDirectory: true)
-    private var lastModified: timespec?
+    private var lastSignature: [String] = []
     private var pollTimer: Timer?
 
     private init() {
         refresh()
-        // ponytail: 1s stat poll; stat is a cheap syscall and works without FDA, unlike a vnode watcher.
+        // ponytail: 1s stat poll over a handful of folders; cheap and works without FDA, unlike a vnode watcher.
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refreshIfModified()
+            guard let self, self.signature() != self.lastSignature else { return }
+            self.refresh()
         }
     }
 
@@ -35,17 +36,24 @@ final class TrashService: ObservableObject {
     }
 
     func refresh() {
-        lastModified = modificationTime()
+        lastSignature = signature()
 
-        if let contents = try? FileManager.default.contentsOfDirectory(
-            at: trashURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        ) {
-            isEmpty = contents.isEmpty
-            return
+        var anyItems = false
+        for url in trashURLs() where modificationTime(of: url) != nil {
+            guard let contents = try? FileManager.default.contentsOfDirectory(
+                at: url,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) else {
+                refreshViaFinder()
+                return
+            }
+            anyItems = anyItems || !contents.isEmpty
         }
+        isEmpty = !anyItems
+    }
 
+    private func refreshViaFinder() {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let count = try? AppleScriptService.shared.executeDescriptorOnScriptQueue(
                 source: "tell application id \"com.apple.finder\" to count items of trash"
@@ -55,16 +63,30 @@ final class TrashService: ObservableObject {
         }
     }
 
-    private func refreshIfModified() {
-        let current = modificationTime()
-        if current?.tv_sec != lastModified?.tv_sec || current?.tv_nsec != lastModified?.tv_nsec {
-            refresh()
+    private func trashURLs() -> [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let volumes = FileManager.default.mountedVolumeURLs(
+            includingResourceValuesForKeys: nil,
+            options: [.skipHiddenVolumes]
+        ) ?? []
+        return [
+            home.appendingPathComponent(".Trash", isDirectory: true),
+            home.appendingPathComponent("Library/Mobile Documents/.Trash", isDirectory: true),
+        ] + volumes
+            .filter { $0.path != "/" }
+            .map { $0.appendingPathComponent(".Trashes/\(getuid())", isDirectory: true) }
+    }
+
+    private func signature() -> [String] {
+        trashURLs().map { url in
+            guard let time = modificationTime(of: url) else { return "\(url.path):-" }
+            return "\(url.path):\(time.tv_sec).\(time.tv_nsec)"
         }
     }
 
-    private func modificationTime() -> timespec? {
+    private func modificationTime(of url: URL) -> timespec? {
         var info = stat()
-        guard stat(trashURL.path, &info) == 0 else { return nil }
+        guard stat(url.path, &info) == 0 else { return nil }
         return info.st_mtimespec
     }
 }
