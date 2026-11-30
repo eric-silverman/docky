@@ -1244,7 +1244,7 @@ final class MainWindow: NSPanel {
             }
         }
 
-        let foundFullscreen = fullscreenCandidate
+        let foundFullscreen = Self.isFullscreenSpaceActive(on: screen) || fullscreenCandidate
             && registryReportsFullscreenWindow(
                 candidatePIDs: fullscreenCandidatePIDs,
                 matching: frame,
@@ -1277,6 +1277,24 @@ final class MainWindow: NSPanel {
         }
 
         return WindowRegistry.shared.windows.contains(where: fills)
+    }
+
+    /// True when the display's current Space is a native fullscreen Space.
+    /// Geometry alone can't tell these apart from a maximized window on
+    /// notched displays, where fullscreen windows sit below the menu bar.
+    private static func isFullscreenSpaceActive(on screen: NSScreen) -> Bool {
+        guard let displays = CGSCopyManagedDisplaySpaces(CGSMainConnectionID())?
+            .takeRetainedValue() as? [[String: Any]],
+            let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+            let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue(),
+            let uuidString = CFUUIDCreateString(nil, uuid) as String?
+        else { return false }
+
+        // "Main" is the single entry when displays don't have separate Spaces.
+        let display = displays.first { ($0["Display Identifier"] as? String) == uuidString }
+            ?? displays.first { ($0["Display Identifier"] as? String) == "Main" }
+        let currentSpace = display?["Current Space"] as? [String: Any]
+        return (currentSpace?["type"] as? Int) == 4 // 4 = fullscreen Space
     }
 
     private static func rect(_ a: CGRect, matches b: CGRect, tolerance: CGFloat = 1) -> Bool {
