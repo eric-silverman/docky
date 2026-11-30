@@ -13,9 +13,6 @@
 import AppKit
 import Combine
 import Foundation
-import os
-
-private let log = Logger(subsystem: "gt.quintero.Docky", category: "Trash")
 
 final class TrashService: ObservableObject {
     static let shared = TrashService()
@@ -54,11 +51,9 @@ final class TrashService: ObservableObject {
                 includingPropertiesForKeys: nil,
                 options: [.skipsHiddenFiles]
             ) else {
-                log.debug("listing blocked: \(url.path, privacy: .public); asking Finder")
                 refreshViaFinder()
                 return
             }
-            log.debug("\(url.path, privacy: .public): \(contents.count) items")
             anyItems = anyItems || !contents.isEmpty
         }
         isEmpty = !anyItems
@@ -70,7 +65,6 @@ final class TrashService: ObservableObject {
             let count = try? AppleScriptService.shared.executeDescriptorOnScriptQueue(
                 source: "tell application id \"com.apple.finder\" to count items of trash"
             )?.int32Value
-            log.debug("Finder trash count: \(count.map(String.init) ?? "error", privacy: .public)")
             guard let count else { return }
             DispatchQueue.main.async {
                 guard let self, self.finderQueryGeneration == generation else { return }
