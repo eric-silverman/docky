@@ -481,34 +481,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc private func pinDefaultDockAppsForLoadTest(_ sender: Any?) {
         let pinnedCount = TileStore.shared.replacePinnedAppsWithDefaultDockAppsForLoadTest()
-        NSLog("[Docky] Debug load test pinned \(pinnedCount) default Dock apps")
+        dockyLog("[Docky] Debug load test pinned \(pinnedCount) default Dock apps")
     }
 
     @objc private func pinEveryAppForLoadTest(_ sender: Any?) {
         let pinnedCount = TileStore.shared.replacePinnedAppsWithEveryInstalledAppForLoadTest()
-        NSLog("[Docky] Debug load test pinned \(pinnedCount) installed apps")
+        dockyLog("[Docky] Debug load test pinned \(pinnedCount) installed apps")
     }
 
     @objc private func resetPinnedItemsToSystemDock(_ sender: Any?) {
         let pinnedCount = TileStore.shared.resetPinnedItemsToSystemDock()
-        NSLog("[Docky] Reset pinned items to \(pinnedCount) system Dock entries")
+        dockyLog("[Docky] Reset pinned items to \(pinnedCount) system Dock entries")
     }
 
     @objc private func seedDummyDebugLayout(_ sender: Any?) {
         TileStore.shared.seedDummyDebugLayout()
-        NSLog("[Docky] Seeded dummy debug layout")
+        dockyLog("[Docky] Seeded dummy debug layout")
     }
 
     @objc private func loadDemoDebugLayout(_ sender: Any?) {
         TileStore.shared.loadDemoDebugLayout()
-        NSLog("[Docky] Loaded demo debug layout")
+        dockyLog("[Docky] Loaded demo debug layout")
     }
 
     @objc private func seedDummyWidgetDebugContent(_ sender: Any?) {
         RemindersService.shared.seedDummyDebugSnapshot()
         CalendarService.shared.seedDummyDebugSnapshot()
         WeatherService.shared.seedDummyDebugSnapshot()
-        NSLog("[Docky] Seeded dummy widget debug content")
+        dockyLog("[Docky] Seeded dummy widget debug content")
     }
 
     @objc private func showDebugOnboarding(_ sender: Any?) {
@@ -783,7 +783,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         do {
             try task.run()
         } catch {
-            NSLog("[Docky] Relaunch failed: \(error.localizedDescription)")
+            dockyLog("[Docky] Relaunch failed: \(error.localizedDescription)")
             return
         }
         NSApp.terminate(nil)

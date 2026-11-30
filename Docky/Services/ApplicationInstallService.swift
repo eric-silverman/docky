@@ -97,7 +97,7 @@ final class ApplicationInstallService {
             do {
                 try fileManager.createDirectory(at: userApplications, withIntermediateDirectories: true)
             } catch {
-                NSLog("[Docky] Failed to create ~/Applications: \(error.localizedDescription)")
+                dockyLog("[Docky] Failed to create ~/Applications: \(error.localizedDescription)")
                 return nil
             }
         }
@@ -129,7 +129,7 @@ final class ApplicationInstallService {
         configuration.activates = true
         NSWorkspace.shared.openApplication(at: destinationURL, configuration: configuration) { _, error in
             if let error {
-                NSLog("[Docky] Failed to relaunch moved app: \(error.localizedDescription)")
+                dockyLog("[Docky] Failed to relaunch moved app: \(error.localizedDescription)")
             }
         }
     }
