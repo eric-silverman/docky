@@ -181,8 +181,10 @@ struct FolderPopoverView: View {
                 label()
             }
             .buttonStyle(.plain)
-            .onDrag {
-                dragItemProvider(for: itemURL)
+            .fileDrag(itemURL) {
+                // Get out of the way while dragging; the AppKit drag session
+                // is owned at the screen level and survives the close.
+                isPresented = false
             }
             .onHover { isHovering in
                 guard isHovering else { return }
@@ -421,15 +423,6 @@ struct FolderPopoverView: View {
 
     private func openCurrentFolderInFinder() {
         openInFinder(currentEntry.url)
-    }
-
-    /// Closes the popover when a drag starts so the user gets the screen
-    /// real estate back while dragging. The AppKit drag session survives the
-    /// popover dismissal because the drag image is owned at the screen level
-    /// (same pattern as AppFolderTileView.beginDragOutOfFolder).
-    private func dragItemProvider(for itemURL: URL) -> NSItemProvider {
-        isPresented = false
-        return FolderItemInfo.dragItemProvider(for: itemURL)
     }
 
     /// Spring-loaded drop landing: moves the dragged URLs into `destination`.

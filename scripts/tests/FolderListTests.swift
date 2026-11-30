@@ -1,6 +1,7 @@
-// Assert-based tests for FolderListLayout and FolderItemInfo.
+// Assert-based tests for FolderListLayout, FolderItemInfo and FileDragSource.
 // Run: scripts/test-folder-list.sh
 
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -139,6 +140,22 @@ struct FolderListTests {
         check(FolderListLayout.gridIndex(from: 6, count: 10, columns: 4, dx: 0, dy: 1) == 6, "grid: down into empty cell stays")
         check(FolderListLayout.gridIndex(from: 2, count: 10, columns: 4, dx: 0, dy: -1) == 2, "grid: up from first row stays")
         check(FolderListLayout.gridIndex(from: 9, count: 10, columns: 4, dx: 0, dy: -1) == 5, "grid: up one row")
+
+        // Dragging a file out must offer Move, or Finder and the Trash copy
+        // it. AppKit asks once, at drag start, with the cursor still over
+        // Docky, so the within-app answer matters too.
+        MainActor.assumeIsolated {
+            let source = FileDragSource.shared
+            typealias Mask = @convention(c) (AnyObject, Selector, NSDraggingSession?, NSDraggingContext) -> NSDragOperation
+            let selector = #selector(NSDraggingSource.draggingSession(_:sourceOperationMaskFor:))
+            let mask = unsafeBitCast(source.method(for: selector), to: Mask.self)
+            for context in [NSDraggingContext.withinApplication, .outsideApplication] {
+                let ops = mask(source, selector, nil, context)
+                check(ops.contains(.move), "file drag (context \(context.rawValue)): offers Move")
+                check(ops.contains(.delete), "file drag (context \(context.rawValue)): offers Trash")
+                check(ops.contains(.copy), "file drag (context \(context.rawValue)): offers Copy")
+            }
+        }
 
         if failures == 0 {
             print("All folder list tests passed.")

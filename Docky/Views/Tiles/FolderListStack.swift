@@ -620,12 +620,10 @@ final class FolderListStackController: NSObject, ObservableObject {
 
     // MARK: - Drag and drop
 
-    func dragProvider(for url: URL) -> NSItemProvider {
-        let provider = FolderItemInfo.dragItemProvider(for: url)
+    func dragBegan() {
         // Same as the grid: get out of the way once a drag starts. The drag
         // session is owned at the screen level and survives the close.
         DispatchQueue.main.async { [weak self] in self?.dismiss() }
-        return provider
     }
 
     func drop(_ providers: [NSItemProvider], into folder: URL) -> Bool {
@@ -882,7 +880,7 @@ private struct FolderListColumnView: View {
         if case .item(let url) = row {
             let isFolder = column.folders.contains(url)
             base
-                .onDrag { controller.dragProvider(for: url) }
+                .fileDrag(url) { controller.dragBegan() }
                 .onDrop(
                     of: isFolder ? [UTType.fileURL.identifier] : [],
                     isTargeted: isFolder ? Binding(
