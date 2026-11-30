@@ -142,8 +142,8 @@ struct FolderListTests {
         check(FolderListLayout.gridIndex(from: 9, count: 10, columns: 4, dx: 0, dy: -1) == 5, "grid: up one row")
 
         // Dragging a file out must offer Move, or Finder and the Trash copy
-        // it. AppKit asks once, at drag start, with the cursor still over
-        // Docky, so the within-app answer matters too.
+        // it. AppKit may ask only once, at drag start with the cursor still
+        // over Docky, so the within-app answer matters too.
         MainActor.assumeIsolated {
             let source = FileDragSource.shared
             typealias Mask = @convention(c) (AnyObject, Selector, NSDraggingSession?, NSDraggingContext) -> NSDragOperation

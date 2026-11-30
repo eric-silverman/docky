@@ -33,8 +33,8 @@ final class FileDragSource: NSObject, NSDraggingSource {
     }
 
     // Finder then moves within a volume, copies across volumes or with
-    // Option, and moves to the Trash. Asked once at drag start, while the
-    // cursor is still over Docky, so it can't depend on the context.
+    // Option, and moves to the Trash. AppKit may ask only once, at drag
+    // start with the cursor still over Docky, so don't vary by context.
     func draggingSession(
         _ session: NSDraggingSession,
         sourceOperationMaskFor context: NSDraggingContext

@@ -3163,7 +3163,7 @@ final class FilePreviewMenuItemView: NSView, NSDraggingSource {
         _ session: NSDraggingSession,
         sourceOperationMaskFor context: NSDraggingContext
     ) -> NSDragOperation {
-        [.copy, .move, .link, .generic, .delete]
+        [.copy, .link, .generic]
     }
 
     private func loadPreview(for url: URL) {

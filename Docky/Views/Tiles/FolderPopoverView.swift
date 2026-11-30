@@ -183,8 +183,9 @@ struct FolderPopoverView: View {
             .buttonStyle(.plain)
             .fileDrag(itemURL) {
                 // Get out of the way while dragging; the AppKit drag session
-                // is owned at the screen level and survives the close.
-                isPresented = false
+                // is owned at the screen level and survives the close. Async,
+                // like the List: not mid-gesture.
+                DispatchQueue.main.async { isPresented = false }
             }
             .onHover { isHovering in
                 guard isHovering else { return }
