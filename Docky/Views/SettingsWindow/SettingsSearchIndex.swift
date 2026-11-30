@@ -56,8 +56,8 @@ let settingsSearchIndex: [String: (titles: [String], details: [String])] = [
         details: ["Choose what happens when you click the tile of an app that already has the focus. Clicking idle apps always launches, focuses, or restores their last minimized window."]
     ),
     "behaviorAppFolders": (
-        titles: ["Shows Grouped Opened Apps In Dock", "Shows Grouping Backdrop", "Icon Size in Opened Folders"],
-        details: ["Shows running apps from an app folder immediately to the right of that folder, and lets the folder reflect how many grouped apps are open.", "Draws a rounded backdrop around the folder tile and its grouped opened apps. Turn off to keep the grouping without the visual halo.", "Size of the app icons in an opened app folder. The folder window grows and shrinks with it. Default is 96 pt."]
+        titles: ["Shows Grouped Opened Apps In Dock", "Shows Grouping Backdrop", "Show App Names in Opened Folders", "Icon Size in Opened Folders"],
+        details: ["Shows running apps from an app folder immediately to the right of that folder, and lets the folder reflect how many grouped apps are open.", "Draws a rounded backdrop around the folder tile and its grouped opened apps. Turn off to keep the grouping without the visual halo.", "Size of the app icons in an opened app folder. The folder window grows and shrinks with it. Default is 96 pt.", "Shows each app's name below its icon. Rows get a little taller to fit the name; icons keep their size."]
     ),
     "behaviorWidgets": (
         titles: ["Show Expanded Preview on Hover", "Apply To Sizes", "Hover Preview Delay"],
