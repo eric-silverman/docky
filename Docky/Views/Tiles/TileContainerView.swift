@@ -1476,13 +1476,17 @@ struct TileContainerView: View {
         }
         let positionValue = projected(point: location)
         switch kind {
-        case .document:
+        case .document(let urls):
             // Documents can target an app tile (open-with) or the Trash tile
             // (move to trash). Without the trash fallback the drop lands with
-            // no target and performDragOperation silently rejects it.
-            let targetID = documentDropTargetTileID(at: location)
-                ?? folderDropTargetTileID(at: location)
-                ?? trashDropTargetTileID(at: location, sourceTileID: "")
+            // no target and performDragOperation silently rejects it. A drag
+            // with no file yet (Safari promise, link, text) can only be saved
+            // into a folder, so don't highlight apps or the Trash for it.
+            let targetID = urls.isEmpty
+                ? folderDropTargetTileID(at: location)
+                : documentDropTargetTileID(at: location)
+                    ?? folderDropTargetTileID(at: location)
+                    ?? trashDropTargetTileID(at: location, sourceTileID: "")
             if dockDrag.documentTargetTileID != targetID { dockDrag.documentTargetTileID = targetID }
             if dockDrag.destinationIndex != nil { dockDrag.destinationIndex = nil }
             if dockDrag.destinationSection != nil { dockDrag.destinationSection = nil }
@@ -1818,6 +1822,7 @@ struct TileContainerView: View {
     }
 
     private func trashDropTargetTileID(at location: CGPoint, sourceTileID: String) -> String? {
+        guard !editMode.isActive else { return nil }
         for tile in trailingTiles where tile.id != sourceTileID {
             guard case .trash = tile.content,
                   let frame = tileFrames[tile.id],

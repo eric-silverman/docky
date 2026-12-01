@@ -628,7 +628,7 @@ final class FolderListStackController: NSObject, ObservableObject {
 
     func drop(_ providers: [NSItemProvider], into folder: URL) -> Bool {
         springLoadTask?.cancel()
-        FileDrop.receive(providers, into: folder) { [weak self] failures in
+        FileDrop.receive(providers, into: folder, onLateFailure: { presentDropFailureAlert([$0]) }) { [weak self] failures in
             DockDragService.shared.clear()
             self?.dismiss()
             presentDropFailureAlert(failures)

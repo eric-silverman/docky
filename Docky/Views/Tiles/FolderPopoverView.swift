@@ -430,7 +430,7 @@ struct FolderPopoverView: View {
     /// Cross-volume drops fall back to a copy. Skips items that already live
     /// in the destination folder.
     private func moveDroppedFiles(providers: [NSItemProvider], into destination: URL) {
-        FileDrop.receive(providers, into: destination) { failures in
+        FileDrop.receive(providers, into: destination, onLateFailure: { presentDropFailureAlert([$0]) }) { failures in
             isPresented = false
             DockDragService.shared.clear()
             presentDropFailureAlert(failures)

@@ -87,20 +87,21 @@ enum FileDrop {
 
     /// Moves dropped files into `folder`, or saves what the drag carries
     /// there. Call from the drop handler: the drag pasteboard only holds
-    /// promises while the drop is handled.
+    /// promises while the drop is handled. `completion` runs once; a promise
+    /// written after that reports a failure through `onLateFailure`, so it
+    /// can't dismiss or clear a newer drag.
     @MainActor
     static func receive(
         _ providers: [NSItemProvider],
         into folder: URL,
+        onLateFailure: @escaping @MainActor @Sendable (_ failure: String) -> Void,
         completion: @escaping @MainActor @Sendable (_ failures: [String]) -> Void
     ) {
         if providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }) {
             FolderItemInfo.moveDroppedFiles(providers: providers, into: folder, completion: completion)
             return
         }
-        save(from: NSPasteboard(name: .drag), into: folder) { failure in completion([failure]) }
-        // ponytail: completes before a promise's source finishes writing; a
-        // failure calls completion again with that error.
+        save(from: NSPasteboard(name: .drag), into: folder, onFailure: onLateFailure)
         completion([])
     }
 
@@ -163,14 +164,16 @@ enum FileDrop {
     static func writeText(_ text: String, into folder: URL) throws -> URL {
         let firstLine = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         let target = uniqueURL(in: folder, base: fileName(from: firstLine) ?? "Text", ext: "txt")
-        try text.write(to: target, atomically: false, encoding: .utf8)
+        try Data(text.utf8).write(to: target, options: .withoutOverwriting)
         return target
     }
 
-    /// A safe file name from free text: no "/" or ":", at most 40 characters.
-    private static func fileName(from text: String) -> String? {
+    /// A safe, visible file name from free text: no "/" or ":", no leading
+    /// "." (hidden in Finder), at most 40 characters.
+    static func fileName(from text: String) -> String? {
         let cleaned = text.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
+            .drop(while: { $0 == "." || $0.isWhitespace })
         return cleaned.isEmpty ? nil : String(cleaned.prefix(40)).trimmingCharacters(in: .whitespaces)
     }
 

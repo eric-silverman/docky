@@ -203,6 +203,8 @@ struct FolderListTests {
             let text = try? FileDrop.writeText("hello world\nsecond line", into: dropDir)
             check(text?.lastPathComponent == "hello world.txt", "text drop: named from the first line")
             check(text.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "hello world\nsecond line", "text drop: keeps the text")
+            check(FileDrop.fileName(from: ".env x") == "env x", "drop names: no leading dot (hidden in Finder)")
+            check(FileDrop.fileName(from: "..") == nil, "drop names: dots alone fall back to a default")
         }
 
         if failures == 0 {

@@ -468,10 +468,14 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             defer { DockDragService.shared.clear() }
             if let targetTileID,
                case .trash? = TileStore.shared.tiles.first(where: { $0.id == targetTileID })?.content {
+                // Only when the source allows deleting, like the system Dock,
+                // so a drag from an app's sidebar can't trash the real folder.
+                // Every dragged file, not just the one `kind` previews.
                 // Returning false when nothing was trashed keeps the
                 // system's slide-back animation as the failure cue.
+                guard sender.draggingSourceOperationMask.contains(.delete) else { return false }
                 var trashedAny = false
-                for url in Self.urls(of: kind)
+                for url in readURLs(from: sender).filter(\.isFileURL)
                 where (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil {
                     trashedAny = true
                 }
@@ -479,7 +483,8 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             }
             if let targetTileID,
                case .folder(let folder)? = TileStore.shared.tiles.first(where: { $0.id == targetTileID })?.content {
-                let urls = Self.urls(of: kind)
+                // Every dragged file, not just the one `kind` previews.
+                let urls = readURLs(from: sender).filter(\.isFileURL)
                 if urls.isEmpty {
                     FileDrop.save(from: sender.draggingPasteboard, into: folder.url) {
                         presentDropFailureAlert([$0])
@@ -553,13 +558,6 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             }
         }
         return false
-    }
-
-    private static func urls(of kind: DockDragService.Kind) -> [URL] {
-        switch kind {
-        case .app(let url, _), .folder(let url, _): return [url]
-        case .document(let urls): return urls
-        }
     }
 
     private func readURLs(from sender: any NSDraggingInfo) -> [URL] {
