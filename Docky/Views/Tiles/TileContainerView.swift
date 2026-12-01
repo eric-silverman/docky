@@ -1511,9 +1511,12 @@ struct TileContainerView: View {
             if dockDrag.destinationSection != .pinned { dockDrag.destinationSection = .pinned }
         case .folder:
             // Hovering over an app tile → open-with target (any app, like
-            // document drops); over a folder tile → move into it.
+            // document drops); over a folder tile → move into it; over the
+            // Trash → trash it. Without the trash target the drop fell through
+            // to the trailing insert and pinned the folder beside the Trash.
             if let targetID = documentDropTargetTileID(at: location)
-                ?? folderDropTargetTileID(at: location) {
+                ?? folderDropTargetTileID(at: location)
+                ?? trashDropTargetTileID(at: location, sourceTileID: "") {
                 if dockDrag.documentTargetTileID != targetID { dockDrag.documentTargetTileID = targetID }
                 if dockDrag.destinationIndex != nil { dockDrag.destinationIndex = nil }
                 if dockDrag.destinationSection != nil { dockDrag.destinationSection = nil }

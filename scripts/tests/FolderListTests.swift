@@ -4,6 +4,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import UniformTypeIdentifiers
 
 @main
 struct FolderListTests {
@@ -167,6 +168,41 @@ struct FolderListTests {
             }
             check(pasteboard.string(forType: .fileURL) == original.absoluteString, "file drag: carries the original file URL")
             pasteboard.releaseGlobally()
+
+            // Safari images arrive as file promises with no file URL; folder
+            // drops that accept only file URLs reject them.
+            check(!NSFilePromiseReceiver.readableDraggedTypes.isEmpty, "file drop: AppKit lists promise types")
+            check(Set(NSFilePromiseReceiver.readableDraggedTypes).isSubset(of: FileDrop.acceptedTypes), "file drop: accepts file promises")
+            check(FileDrop.acceptedTypes.contains(UTType.fileURL.identifier), "file drop: accepts file URLs")
+
+            // The dock tile needs to spot a promise drag to accept it.
+            final class NoopPromiseDelegate: NSObject, NSFilePromiseProviderDelegate {
+                func filePromiseProvider(_ p: NSFilePromiseProvider, fileNameForType fileType: String) -> String { "x.jpeg" }
+                func filePromiseProvider(_ p: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler: @escaping (Error?) -> Void) { completionHandler(nil) }
+            }
+            let delegate = NoopPromiseDelegate()
+            let promiseBoard = NSPasteboard(name: NSPasteboard.Name("docky.test.promise.\(getpid())"))
+            promiseBoard.clearContents()
+            check(!FileDrop.canSave(promiseBoard), "file drop: empty pasteboard has nothing to save")
+            promiseBoard.writeObjects([NSFilePromiseProvider(fileType: UTType.jpeg.identifier, delegate: delegate)])
+            check(FileDrop.canSave(promiseBoard), "file drop: sees a file promise")
+            promiseBoard.releaseGlobally()
+
+            // Links and text dropped on a folder become files, like Finder.
+            let dropDir = FileManager.default.temporaryDirectory.appendingPathComponent("docky-drop-\(getpid())")
+            try? FileManager.default.createDirectory(at: dropDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dropDir) }
+            let link = URL(string: "https://example.com/a")!
+            let webloc = try? FileDrop.writeWebloc(link, named: "Example: page", into: dropDir)
+            check(webloc?.lastPathComponent == "Example- page.webloc", "link drop: named from the link title")
+            let plist = webloc.flatMap { try? Data(contentsOf: $0) }
+                .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
+            check(plist?["URL"] == link.absoluteString, "link drop: .webloc holds the URL")
+            let again = try? FileDrop.writeWebloc(link, named: "Example: page", into: dropDir)
+            check(again?.lastPathComponent == "Example- page 2.webloc", "link drop: doesn't overwrite")
+            let text = try? FileDrop.writeText("hello world\nsecond line", into: dropDir)
+            check(text?.lastPathComponent == "hello world.txt", "text drop: named from the first line")
+            check(text.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "hello world\nsecond line", "text drop: keeps the text")
         }
 
         if failures == 0 {
