@@ -115,7 +115,7 @@ struct FolderPopoverView: View {
         .frame(width: popoverWidth, height: popoverHeight)
         .background(.ultraThickMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onDrop(of: [UTType.fileURL.identifier], isTargeted: nil) { providers in
+        .onDrop(of: FileDrop.acceptedTypes, isTargeted: nil) { providers in
             moveDroppedFiles(providers: providers, into: currentEntry.url)
             return true
         }
@@ -202,7 +202,7 @@ struct FolderPopoverView: View {
             // them into that folder rather than the popover's current folder.
             // Non-folder items pass through to the body-level drop.
             .onDrop(
-                of: isFolder ? [UTType.fileURL.identifier] : [],
+                of: isFolder ? FileDrop.acceptedTypes : [],
                 isTargeted: isFolder ? subfolderSpringLoadBinding(for: itemURL) : nil,
                 perform: { providers in
                     guard isFolder else { return false }
@@ -430,7 +430,7 @@ struct FolderPopoverView: View {
     /// Cross-volume drops fall back to a copy. Skips items that already live
     /// in the destination folder.
     private func moveDroppedFiles(providers: [NSItemProvider], into destination: URL) {
-        FolderItemInfo.moveDroppedFiles(providers: providers, into: destination) { failures in
+        FileDrop.receive(providers, into: destination, onLateFailure: { presentDropFailureAlert([$0]) }) { failures in
             isPresented = false
             DockDragService.shared.clear()
             presentDropFailureAlert(failures)

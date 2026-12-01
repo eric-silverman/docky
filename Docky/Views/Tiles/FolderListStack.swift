@@ -628,7 +628,7 @@ final class FolderListStackController: NSObject, ObservableObject {
 
     func drop(_ providers: [NSItemProvider], into folder: URL) -> Bool {
         springLoadTask?.cancel()
-        FolderItemInfo.moveDroppedFiles(providers: providers, into: folder) { [weak self] failures in
+        FileDrop.receive(providers, into: folder, onLateFailure: { presentDropFailureAlert([$0]) }) { [weak self] failures in
             DockDragService.shared.clear()
             self?.dismiss()
             presentDropFailureAlert(failures)
@@ -831,7 +831,7 @@ private struct FolderListColumnView: View {
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
         )
         .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
-        .onDrop(of: [UTType.fileURL.identifier], isTargeted: nil) { providers in
+        .onDrop(of: FileDrop.acceptedTypes, isTargeted: nil) { providers in
             controller.drop(providers, into: column.url)
         }
     }
@@ -882,7 +882,7 @@ private struct FolderListColumnView: View {
             base
                 .fileDrag(url) { controller.dragBegan() }
                 .onDrop(
-                    of: isFolder ? [UTType.fileURL.identifier] : [],
+                    of: isFolder ? FileDrop.acceptedTypes : [],
                     isTargeted: isFolder ? Binding(
                         get: { false },
                         set: { controller.springLoad(column: columnIndex, row: index, isTargeted: $0) }

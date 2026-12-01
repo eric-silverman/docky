@@ -312,15 +312,18 @@ private struct HiddenDragImageSnapshot {
 /// `NSHostingView` specialization avoids that path entirely.
 final class ClickThroughHostingView: NSHostingView<MainWindowView> {
     private var hiddenDragImageOriginals: [HiddenDragImageSnapshot] = []
+    /// File URLs, links, text, and file promises (e.g. files dragged from Safari).
+    private static let draggedTypes: [NSPasteboard.PasteboardType] =
+        [.fileURL, .URL, .string] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
 
     @MainActor required init(rootView: MainWindowView) {
         super.init(rootView: rootView)
-        registerForDraggedTypes([.fileURL, .string])
+        registerForDraggedTypes(Self.draggedTypes)
     }
 
     @objc required dynamic init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
-        registerForDraggedTypes([.fileURL, .string])
+        registerForDraggedTypes(Self.draggedTypes)
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
@@ -331,7 +334,13 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
         let location = convert(sender.draggingLocation, from: nil)
         let urls = readURLs(from: sender)
         let pasteboardTypes = sender.draggingPasteboard.types?.map(\.rawValue) ?? []
-        if let kind = DockDragService.resolvePreview(from: urls) {
+        // Anything else Finder would take (a file promise from Safari, a link,
+        // text) has no file URL: a document drag with no URLs, so it can only
+        // target folder tiles. Palette drags carry a string too, so skip them.
+        let kind = DockDragService.resolvePreview(from: urls)
+            ?? (DockEditModeService.shared.paletteDrag == nil
+                && FileDrop.canSave(sender.draggingPasteboard) ? .document([]) : nil)
+        if let kind {
             dockyLog(
                 "[Docky] drag entered: kind=%@ urls=%@ pasteboardTypes=%@",
                 Self.describe(kind: kind),
@@ -458,11 +467,29 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
             let sourceFolderBundleIdentifier = DockDragService.shared.sourceFolderBundleIdentifier
             defer { DockDragService.shared.clear() }
             if let targetTileID,
+               case .trash? = TileStore.shared.tiles.first(where: { $0.id == targetTileID })?.content {
+                // Only when the source allows deleting, like the system Dock,
+                // so a drag from an app's sidebar can't trash the real folder.
+                // Every dragged file, not just the one `kind` previews.
+                // Returning false when nothing was trashed keeps the
+                // system's slide-back animation as the failure cue.
+                guard sender.draggingSourceOperationMask.contains(.delete) else { return false }
+                var trashedAny = false
+                for url in readURLs(from: sender).filter(\.isFileURL)
+                where (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil {
+                    trashedAny = true
+                }
+                return trashedAny
+            }
+            if let targetTileID,
                case .folder(let folder)? = TileStore.shared.tiles.first(where: { $0.id == targetTileID })?.content {
-                let urls: [URL]
-                switch kind {
-                case .app(let url, _), .folder(let url, _): urls = [url]
-                case .document(let documentURLs): urls = documentURLs
+                // Every dragged file, not just the one `kind` previews.
+                let urls = readURLs(from: sender).filter(\.isFileURL)
+                if urls.isEmpty {
+                    FileDrop.save(from: sender.draggingPasteboard, into: folder.url) {
+                        presentDropFailureAlert([$0])
+                    }
+                    return true
                 }
                 // Shared with the folder List/Grid drops: copies across volumes,
                 // never into itself, off the main thread, failures reported.
@@ -502,18 +529,9 @@ final class ClickThroughHostingView: NSHostingView<MainWindowView> {
                 )
                 return true
             case .document(let urls):
-                guard let targetTileID,
+                guard !urls.isEmpty, let targetTileID,
                       let targetTile = TileStore.shared.tiles.first(where: { $0.id == targetTileID }) else {
                     return false
-                }
-                if case .trash = targetTile.content {
-                    // Returning false when nothing was trashed keeps the
-                    // system's slide-back animation as the failure cue.
-                    var trashedAny = false
-                    for url in urls where (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) != nil {
-                        trashedAny = true
-                    }
-                    return trashedAny
                 }
                 guard case .app(let app) = targetTile.content, !app.bundleIdentifier.isEmpty else {
                     return false
